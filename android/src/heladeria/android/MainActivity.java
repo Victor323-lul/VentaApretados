@@ -1073,11 +1073,27 @@ public class MainActivity extends Activity {
     }
 
     private void mostrarDialogoHistorial() {
-        List<Movimiento> movs = gestor.getMovimientos();
+        final List<Movimiento> movs = gestor.getMovimientos();
         ScrollView scroll = new ScrollView(this);
         LinearLayout lista = new LinearLayout(this);
         lista.setOrientation(LinearLayout.VERTICAL);
         lista.setPadding(dp(18), dp(12), dp(18), dp(12));
+
+        final AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Historial de Movimientos")
+                .setView(scroll)
+                .setPositiveButton("Cerrar", null);
+
+        if (!movs.isEmpty()) {
+            builder.setNeutralButton("Vaciar Todo", new android.content.DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(android.content.DialogInterface d, int which) {
+                    confirmarLimpiarMovimientos();
+                }
+            });
+        }
+
+        final AlertDialog dialog = builder.create();
 
         if (movs.isEmpty()) {
             TextView vacio = new TextView(this);
@@ -1087,17 +1103,23 @@ public class MainActivity extends Activity {
             lista.addView(vacio);
         } else {
             for (int i = movs.size() - 1; i >= 0; i--) {
-                Movimiento m = movs.get(i);
+                final int indiceReal = i;
+                final Movimiento m = movs.get(i);
                 boolean esVenta = m instanceof IngresoVenta;
 
-                LinearLayout item = new LinearLayout(this);
-                item.setOrientation(LinearLayout.VERTICAL);
-                item.setPadding(dp(12), dp(8), dp(12), dp(8));
-                item.setBackground(crearFondoRedondeado(
+                LinearLayout filaItem = new LinearLayout(this);
+                filaItem.setOrientation(LinearLayout.HORIZONTAL);
+                filaItem.setGravity(Gravity.CENTER_VERTICAL);
+                filaItem.setPadding(dp(12), dp(8), dp(10), dp(8));
+                filaItem.setBackground(crearFondoRedondeado(
                         esVenta ? COLOR_VERDE_FONDO : COLOR_ROJO_FONDO,
                         esVenta ? COLOR_VERDE_BORDE : COLOR_ROJO_BORDE,
                         10
                 ));
+
+                LinearLayout textos = new LinearLayout(this);
+                textos.setOrientation(LinearLayout.VERTICAL);
+                textos.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
                 TextView linea1 = new TextView(this);
                 linea1.setText(m.getResumen());
@@ -1111,22 +1133,80 @@ public class MainActivity extends Activity {
                 linea2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
                 linea2.setTextColor(COLOR_TEXTO_SEC);
 
-                item.addView(linea1);
-                item.addView(linea2);
+                textos.addView(linea1);
+                textos.addView(linea2);
+
+                Button btnBorrarMov = crearBoton("✕", COLOR_BLANCO, COLOR_ROJO_TEXTO, COLOR_ROJO_BORDE, 12.5f);
+                btnBorrarMov.setPadding(0, 0, 0, 0);
+                LinearLayout.LayoutParams paramsBtn = new LinearLayout.LayoutParams(dp(34), dp(34));
+                paramsBtn.leftMargin = dp(8);
+                btnBorrarMov.setLayoutParams(paramsBtn);
+                btnBorrarMov.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        dialog.dismiss();
+                        confirmarEliminarMovimiento(indiceReal, m);
+                    }
+                });
+
+                filaItem.addView(textos);
+                filaItem.addView(btnBorrarMov);
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 );
                 lp.bottomMargin = dp(8);
-                lista.addView(item, lp);
+                lista.addView(filaItem, lp);
             }
         }
 
         scroll.addView(lista);
+        dialog.show();
+    }
+
+    private void confirmarEliminarMovimiento(final int indiceReal, final Movimiento m) {
         new AlertDialog.Builder(this)
-                .setTitle("Historial de Movimientos")
-                .setView(scroll)
-                .setPositiveButton("Cerrar", null)
+                .setTitle("Eliminar movimiento")
+                .setMessage("¿Deseas eliminar este movimiento?\n\n" + m.getResumen())
+                .setNegativeButton("Cancelar", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        mostrarDialogoHistorial();
+                    }
+                })
+                .setPositiveButton("Sí, eliminar", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            gestor.eliminarMovimiento(indiceReal);
+                            guardarSincronizado();
+                            refrescarPantalla();
+                            mostrarBannerAdvertencia("Movimiento eliminado del historial.");
+                            if (!gestor.getMovimientos().isEmpty()) {
+                                mostrarDialogoHistorial();
+                            }
+                        } catch (IllegalArgumentException ex) {
+                            mostrarAlertaAmigable("No se pudo eliminar", ex.getMessage());
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void confirmarLimpiarMovimientos() {
+        new AlertDialog.Builder(this)
+                .setTitle("Vaciar historial")
+                .setMessage("¿Seguro que deseas borrar todos los movimientos?\nIngresos, pérdidas y balance volverán a ₡0.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Sí, vaciar todo", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        gestor.limpiarMovimientos();
+                        guardarSincronizado();
+                        refrescarPantalla();
+                        mostrarBannerAdvertencia("Historial de movimientos vaciado.");
+                    }
+                })
                 .show();
     }
 

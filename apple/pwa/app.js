@@ -315,6 +315,17 @@ class GestorApretado {
     return perdida;
   }
 
+  eliminarMovimiento(indice) {
+    if (indice < 0 || indice >= this.movimientos.length) {
+      throw new Error("El movimiento seleccionado no es válido.");
+    }
+    this.movimientos.splice(indice, 1);
+  }
+
+  limpiarMovimientos() {
+    this.movimientos = [];
+  }
+
   getTotalIngresos() {
     return this.movimientos
       .filter((m) => m instanceof IngresoVenta)
@@ -346,6 +357,7 @@ const repo = new LocalStorageApretadosRepository();
 const gestor = new GestorApretado(repo);
 let saborSeleccionado = null;
 let saborPendienteEliminar = null;
+let accionConfirmarMov = null;
 let modoPromoSeleccionadoEnModal = false;
 
 const el = (id) => document.getElementById(id);
@@ -704,10 +716,12 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Historial y exportación CSV
-  el("btnHistorial").addEventListener("click", () => {
+  // Historial, eliminación de movimientos y exportación CSV
+  const renderizarModalHistorial = () => {
     const cont = el("contenedorHistorial");
     cont.innerHTML = "";
+    el("btnVaciarHistorial").disabled = !gestor.movimientos.length;
+
     if (!gestor.movimientos.length) {
       const p = document.createElement("p");
       p.className = "sheet-subtitle";
@@ -715,21 +729,75 @@ window.addEventListener("DOMContentLoaded", () => {
       cont.appendChild(p);
     } else {
       for (let i = gestor.movimientos.length - 1; i >= 0; i--) {
+        const indiceReal = i;
         const m = gestor.movimientos[i];
         const item = document.createElement("div");
         item.className = `history-item ${m instanceof IngresoVenta ? "history-sale" : "history-loss"}`;
+
+        const textos = document.createElement("div");
         const resumen = document.createElement("strong");
         resumen.textContent = m.getResumen();
         const fecha = document.createElement("span");
         fecha.className = "history-date";
         fecha.textContent = new Date(m.fechaHora).toLocaleString("es-CR");
-        item.append(resumen, fecha);
+        textos.append(resumen, fecha);
+
+        const btnDelMov = document.createElement("button");
+        btnDelMov.type = "button";
+        btnDelMov.className = "delete-flavor-btn";
+        btnDelMov.setAttribute("aria-label", "Eliminar movimiento");
+        btnDelMov.textContent = "✕";
+        btnDelMov.addEventListener("click", () => {
+          el("lblTituloConfirmarMov").textContent = "Eliminar Movimiento";
+          el("lblMensajeConfirmarMov").textContent = `¿Deseas eliminar este movimiento?\n\n${m.getResumen()}`;
+          accionConfirmarMov = () => {
+            gestor.eliminarMovimiento(indiceReal);
+            gestor.guardar();
+            refrescarUI();
+            renderizarModalHistorial();
+            mostrarBanner("Movimiento eliminado del historial.", "warn");
+          };
+          el("modalConfirmarMov").classList.remove("hidden");
+        });
+
+        item.append(textos, btnDelMov);
         cont.appendChild(item);
       }
     }
+  };
+
+  el("btnHistorial").addEventListener("click", () => {
+    renderizarModalHistorial();
     el("modalHistorial").classList.remove("hidden");
   });
   el("btnCerrarHistorial").addEventListener("click", () => el("modalHistorial").classList.add("hidden"));
+
+  el("btnVaciarHistorial").addEventListener("click", () => {
+    if (!gestor.movimientos.length) return;
+    el("lblTituloConfirmarMov").textContent = "Vaciar Historial";
+    el("lblMensajeConfirmarMov").textContent =
+      "¿Seguro que deseas borrar todos los movimientos?\nIngresos, pérdidas y balance volverán a ₡0.";
+    accionConfirmarMov = () => {
+      gestor.limpiarMovimientos();
+      gestor.guardar();
+      refrescarUI();
+      renderizarModalHistorial();
+      mostrarBanner("Historial de movimientos vaciado.", "warn");
+    };
+    el("modalConfirmarMov").classList.remove("hidden");
+  });
+
+  el("btnCancelarConfirmarMov").addEventListener("click", () => {
+    accionConfirmarMov = null;
+    el("modalConfirmarMov").classList.add("hidden");
+  });
+
+  el("btnAceptarConfirmarMov").addEventListener("click", () => {
+    const fn = accionConfirmarMov;
+    accionConfirmarMov = null;
+    el("modalConfirmarMov").classList.add("hidden");
+    if (fn) fn();
+  });
 
   el("btnExportarCsv").addEventListener("click", () => {
     const csv = repo.generarCsvMovimientos(gestor.movimientos);

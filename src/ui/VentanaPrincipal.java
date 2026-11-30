@@ -129,6 +129,8 @@ public class VentanaPrincipal extends JFrame {
     // Tabla de historial
     private DefaultTableModel modeloHistorial;
     private JTable tablaHistorial;
+    private BotonRedondeado btnEliminarMovimiento;
+    private BotonRedondeado btnLimpiarHistorial;
     private ScheduledExecutorService sincronizadorNube;
 
     public VentanaPrincipal(GestorApretado gestor) {
@@ -585,9 +587,42 @@ public class VentanaPrincipal extends JFrame {
         panel.setBorder(new EmptyBorder(10, 16, 12, 16));
         panel.setPreferredSize(new Dimension(0, 175));
 
+        JPanel barraHistorial = new JPanel(new BorderLayout(10, 0));
+        barraHistorial.setOpaque(false);
+
         JLabel lblTitulo = new JLabel("Historial Reciente de Movimientos (más recientes primero)");
         lblTitulo.setFont(new Font("SansSerif", Font.BOLD, 14));
         lblTitulo.setForeground(COLOR_TEXTO_PRINCIPAL);
+
+        btnEliminarMovimiento = new BotonRedondeado(
+                "Eliminar Movimiento",
+                COLOR_ROJO_FONDO,
+                COLOR_ROJO_TEXTO,
+                new Color(254, 202, 202)
+        );
+        btnEliminarMovimiento.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnEliminarMovimiento.setPadding(new EmptyBorder(5, 12, 5, 12));
+        btnEliminarMovimiento.setEnabled(false);
+        btnEliminarMovimiento.addActionListener(e -> ejecutarEliminarMovimientoSeleccionado());
+
+        btnLimpiarHistorial = new BotonRedondeado(
+                "Vaciar Historial",
+                COLOR_GRIS_BOTON,
+                COLOR_TEXTO_PRINCIPAL,
+                COLOR_BORDE
+        );
+        btnLimpiarHistorial.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnLimpiarHistorial.setPadding(new EmptyBorder(5, 12, 5, 12));
+        btnLimpiarHistorial.setEnabled(false);
+        btnLimpiarHistorial.addActionListener(e -> ejecutarLimpiarHistorial());
+
+        JPanel accionesHistorial = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        accionesHistorial.setOpaque(false);
+        accionesHistorial.add(btnEliminarMovimiento);
+        accionesHistorial.add(btnLimpiarHistorial);
+
+        barraHistorial.add(lblTitulo, BorderLayout.WEST);
+        barraHistorial.add(accionesHistorial, BorderLayout.EAST);
 
         modeloHistorial = new DefaultTableModel(
                 new Object[]{"Fecha y Hora", "Tipo", "Sabor", "Cant.", "Impacto", "Detalle"}, 0
@@ -599,7 +634,13 @@ public class VentanaPrincipal extends JFrame {
         };
 
         tablaHistorial = new JTable(modeloHistorial);
+        tablaHistorial.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tablaHistorial.setRowHeight(28);
+        tablaHistorial.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && btnEliminarMovimiento != null) {
+                btnEliminarMovimiento.setEnabled(tablaHistorial.getSelectedRow() >= 0);
+            }
+        });
         tablaHistorial.setFont(new Font("SansSerif", Font.PLAIN, 13));
         tablaHistorial.setShowVerticalLines(false);
         tablaHistorial.setGridColor(new Color(238, 242, 246));
@@ -650,7 +691,7 @@ public class VentanaPrincipal extends JFrame {
         scroll.setBorder(BorderFactory.createLineBorder(COLOR_BORDE, 1));
         scroll.getViewport().setBackground(Color.WHITE);
 
-        panel.add(lblTitulo, BorderLayout.NORTH);
+        panel.add(barraHistorial, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
     }
@@ -828,6 +869,13 @@ public class VentanaPrincipal extends JFrame {
                 impacto,
                 mov.getResumen()
             });
+        }
+
+        if (btnLimpiarHistorial != null) {
+            btnLimpiarHistorial.setEnabled(!movimientos.isEmpty());
+        }
+        if (btnEliminarMovimiento != null) {
+            btnEliminarMovimiento.setEnabled(tablaHistorial.getSelectedRow() >= 0);
         }
 
         actualizarPanelSeleccion();
@@ -1057,6 +1105,77 @@ public class VentanaPrincipal extends JFrame {
             }
         } catch (IllegalArgumentException ex) {
             mostrarAvisoAmigable("No se pudo eliminar", ex.getMessage(), JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void ejecutarEliminarMovimientoSeleccionado() {
+        int filaTabla = tablaHistorial.getSelectedRow();
+        List<Movimiento> movimientos = gestor.getMovimientos();
+        if (filaTabla < 0 || filaTabla >= movimientos.size()) {
+            mostrarAvisoAmigable(
+                    "Selecciona un movimiento",
+                    "Haz clic sobre un movimiento en la tabla de historial para eliminarlo.",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        int indiceReal = movimientos.size() - 1 - filaTabla;
+        Movimiento objetivo = movimientos.get(indiceReal);
+
+        Object[] opciones = {"Sí, eliminar", "Cancelar"};
+        int decision = JOptionPane.showOptionDialog(
+                this,
+                "¿Deseas eliminar este movimiento del historial?\n\n"
+                + objetivo.getResumen(),
+                "Confirmar eliminación de movimiento",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                opciones,
+                opciones[1]
+        );
+        if (decision != 0) {
+            return;
+        }
+
+        try {
+            gestor.eliminarMovimiento(indiceReal);
+            boolean guardado = guardarCambiosEnDisco();
+            refrescarVista(null);
+            if (guardado) {
+                mostrarBannerAdvertencia("Movimiento eliminado del historial.");
+            }
+        } catch (IllegalArgumentException ex) {
+            mostrarAvisoAmigable("No se pudo eliminar", ex.getMessage(), JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void ejecutarLimpiarHistorial() {
+        if (gestor.getMovimientos().isEmpty()) {
+            return;
+        }
+        Object[] opciones = {"Sí, vaciar todo", "Cancelar"};
+        int decision = JOptionPane.showOptionDialog(
+                this,
+                "¿Seguro que deseas borrar todos los movimientos registrados?\n"
+                + "Ingresos, pérdidas y balance volverán a ₡ 0.00 (el inventario de sabores no cambia).",
+                "Confirmar vaciado de historial",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                opciones,
+                opciones[1]
+        );
+        if (decision != 0) {
+            return;
+        }
+
+        gestor.limpiarMovimientos();
+        boolean guardado = guardarCambiosEnDisco();
+        refrescarVista(null);
+        if (guardado) {
+            mostrarBannerAdvertencia("Historial de movimientos vaciado.");
         }
     }
 

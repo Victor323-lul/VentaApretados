@@ -249,6 +249,17 @@ public class GestorApretado {
         return perdida;
     }
 
+    public Movimiento eliminarMovimiento(int indice) {
+        if (indice < 0 || indice >= movimientos.size()) {
+            throw new IllegalArgumentException("El movimiento seleccionado no es válido.");
+        }
+        return movimientos.remove(indice);
+    }
+
+    public void limpiarMovimientos() {
+        movimientos.clear();
+    }
+
     public double getTotalIngresos() {
         double total = 0.0;
         for (Movimiento m : movimientos) {

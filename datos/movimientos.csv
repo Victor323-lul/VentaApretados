@@ -1,1 +1,4 @@
 tipo,sabor,cantidad,monto,fechaHora,motivo
+VENTA,MORA,1,500.0,2026-11-29T22:42:47.113337715,
+PERDIDA,MORA,1,500.0,2026-11-29T22:43:13.343154689,papa
+PERDIDA,Coco,1,300.0,2026-11-29T22:45:18.375208,se lo comió papá

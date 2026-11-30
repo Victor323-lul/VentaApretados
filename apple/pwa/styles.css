@@ -155,12 +155,22 @@ html, body {
   gap: 8px;
 }
 
-.btn-primary-sm, .btn-secondary-sm {
+.btn-primary-sm, .btn-secondary-sm, .btn-danger-sm {
   border-radius: 10px;
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.btn-danger-sm {
+  background: var(--red-bg);
+  color: var(--red-text);
+  border: 1px solid var(--red-border);
+}
+.btn-danger-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btn-primary-sm {
@@ -514,6 +524,10 @@ html, body {
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .history-sale { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green-text); }

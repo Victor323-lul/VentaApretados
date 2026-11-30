@@ -436,20 +436,39 @@ struct VentanaPrincipalView: View {
                     Text("Todavía no hay ventas ni pérdidas registradas.")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(Array(gestor.movimientos.reversed().enumerated()), id: \.offset) { _, mov in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(mov.resumen)
-                                .font(.subheadline.bold())
-                                .foregroundStyle(mov.impactoBalance >= 0 ? .green : .red)
-                            Text(mov.fechaHora.formatted(date: .numeric, time: .shortened))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    ForEach(Array(gestor.movimientos.enumerated().reversed()), id: \.offset) { indiceReal, mov in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(mov.resumen)
+                                    .font(.subheadline.bold())
+                                    .foregroundStyle(mov.impactoBalance >= 0 ? .green : .red)
+                                Text(mov.fechaHora.formatted(date: .numeric, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button(role: .destructive) {
+                                try? gestor.eliminarMovimiento(en: indiceReal)
+                                try? gestor.guardar()
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption.bold())
+                            }
+                            .buttonStyle(.bordered)
                         }
                     }
                 }
             }
             .navigationTitle("Historial")
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if !gestor.movimientos.isEmpty {
+                        Button("Vaciar", role: .destructive) {
+                            gestor.limpiarMovimientos()
+                            try? gestor.guardar()
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Cerrar") { mostrarHistorial = false }
                 }

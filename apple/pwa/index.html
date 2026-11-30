@@ -161,11 +161,26 @@
     <div class="ios-sheet sheet-large">
       <div class="sheet-header-row">
         <h3>Historial Reciente</h3>
-        <button id="btnExportarCsv" class="btn-secondary-sm" type="button">Exportar CSV</button>
+        <div class="section-actions">
+          <button id="btnVaciarHistorial" class="btn-danger-sm" type="button">Vaciar</button>
+          <button id="btnExportarCsv" class="btn-secondary-sm" type="button">CSV</button>
+        </div>
       </div>
       <div id="contenedorHistorial" class="history-list"></div>
       <div class="sheet-buttons">
         <button id="btnCerrarHistorial" class="sheet-btn btn-confirm-blue" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar Eliminación de Movimiento / Historial -->
+  <div id="modalConfirmarMov" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ios-sheet">
+      <h3 id="lblTituloConfirmarMov">Eliminar Movimiento</h3>
+      <p id="lblMensajeConfirmarMov" class="alert-message"></p>
+      <div class="sheet-buttons">
+        <button id="btnCancelarConfirmarMov" class="sheet-btn btn-cancel" type="button">Cancelar</button>
+        <button id="btnAceptarConfirmarMov" class="sheet-btn btn-confirm-red" type="button">Sí, eliminar</button>
       </div>
     </div>
   </div>

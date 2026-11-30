@@ -91,6 +91,17 @@ final class GestorApretado: ObservableObject {
         return perdida
     }
 
+    func eliminarMovimiento(en indice: Int) throws {
+        guard indice >= 0 && indice < movimientos.count else {
+            throw ValidacionError.mensaje("Movimiento no válido.")
+        }
+        movimientos.remove(at: indice)
+    }
+
+    func limpiarMovimientos() {
+        movimientos.removeAll()
+    }
+
     var totalIngresos: Double {
         movimientos.compactMap { $0 as? IngresoVenta }.reduce(0) { $0 + $1.monto }
     }
