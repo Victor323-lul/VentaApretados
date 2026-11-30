@@ -1,0 +1,24 @@
+{
+  "name": "Heladería Lorena — Venta de Apretados",
+  "short_name": "Heladería Lorena",
+  "description": "Control rápido de inventario, ventas, mermas y balance de apretados.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FA",
+  "theme_color": "#F5F7FA",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

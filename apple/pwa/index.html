@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Heladería Lorena" />
+  <meta name="theme-color" content="#F5F7FA" />
+  <title>Heladería Lorena — Apretados</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Encabezado estilo iOS -->
+    <header class="top-header">
+      <div>
+        <h1>Heladería Lorena</h1>
+        <p class="subtitle">Venta y control rápido de apretados</p>
+      </div>
+      <button id="btnReglaCobro" class="pill-btn pill-blue" type="button">
+        Cobro: Normal ▾
+      </button>
+    </header>
+
+    <!-- Resumen financiero siempre visible -->
+    <section class="kpi-grid" aria-label="Resumen financiero">
+      <div class="kpi-card kpi-green">
+        <span class="kpi-label">INGRESOS</span>
+        <strong id="lblIngresos" class="kpi-value">₡0</strong>
+      </div>
+      <div class="kpi-card kpi-red">
+        <span class="kpi-label">PÉRDIDAS</span>
+        <strong id="lblPerdidas" class="kpi-value">₡0</strong>
+      </div>
+      <div class="kpi-card kpi-blue">
+        <span class="kpi-label">BALANCE</span>
+        <strong id="lblBalance" class="kpi-value">₡0</strong>
+      </div>
+    </section>
+
+    <!-- Banner amigable de retroalimentación -->
+    <div id="bannerEstado" class="status-banner banner-info" role="status">
+      Listo para atender.
+    </div>
+
+    <!-- Barra de inventario -->
+    <div class="section-bar">
+      <h2>Inventario de Sabores</h2>
+      <div class="section-actions">
+        <button id="btnHistorial" class="btn-secondary-sm" type="button">Historial (0)</button>
+        <button id="btnNuevoSabor" class="btn-primary-sm" type="button">+ Sabor</button>
+      </div>
+    </div>
+
+    <!-- Lista central deslizable de sabores -->
+    <main id="listaSabores" class="flavors-list" aria-label="Sabores disponibles"></main>
+
+    <!-- Panel inferior fijo al alcance del pulgar -->
+    <section class="quick-dock" aria-label="Atención rápida">
+      <div class="dock-header">
+        <span id="lblSaborActivo" class="selected-flavor">Selecciona un sabor</span>
+        <span id="lblTotalEstimado" class="estimated-total">Total: ₡0</span>
+      </div>
+
+      <div class="qty-row">
+        <button id="btnMenos" class="stepper-btn" type="button" aria-label="Disminuir cantidad">−</button>
+        <input id="inputCantidad" class="qty-input" type="number" inputmode="numeric" min="1" value="1" />
+        <button id="btnMas" class="stepper-btn" type="button" aria-label="Aumentar cantidad">+</button>
+        <div class="presets-group">
+          <button class="preset-btn" data-qty="1" type="button">1</button>
+          <button class="preset-btn" data-qty="2" type="button">2</button>
+          <button class="preset-btn" data-qty="3" type="button">3</button>
+          <button class="preset-btn" data-qty="5" type="button">5</button>
+        </div>
+      </div>
+
+      <button id="btnVender" class="action-btn btn-sell" type="button">
+        Registrar Venta
+      </button>
+
+      <div class="secondary-actions">
+        <button id="btnReabastecer" class="action-btn btn-restock" type="button">
+          + Reabastecer
+        </button>
+        <button id="btnPerdida" class="action-btn btn-loss" type="button">
+          Pérdida / Merma
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Nuevo Sabor -->
+  <div id="modalNuevoSabor" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ios-sheet">
+      <h3>Agregar Nuevo Sabor</h3>
+      <label class="field-label" for="txtNuevoNombre">Nombre del sabor</label>
+      <input id="txtNuevoNombre" class="text-input" type="text" placeholder="Ej. Coco, Mora en leche, Maní" />
+
+      <label class="field-label" for="txtNuevoPrecio">Precio unitario (₡)</label>
+      <input id="txtNuevoPrecio" class="text-input" type="number" inputmode="decimal" value="500" />
+
+      <label class="field-label" for="txtNuevoStock">Cantidad disponible inicial</label>
+      <input id="txtNuevoStock" class="text-input" type="number" inputmode="numeric" value="10" />
+
+      <div class="sheet-buttons">
+        <button id="btnCancelarSabor" class="sheet-btn btn-cancel" type="button">Cancelar</button>
+        <button id="btnGuardarSabor" class="sheet-btn btn-confirm-green" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Pérdida -->
+  <div id="modalPerdida" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ios-sheet">
+      <h3>Registrar Pérdida / Merma</h3>
+      <p id="lblGuiaPerdida" class="sheet-subtitle"></p>
+      <div class="chips-grid">
+        <button class="chip-motivo" data-motivo="Bolsa rota" type="button">Bolsa rota</button>
+        <button class="chip-motivo" data-motivo="Derretido" type="button">Derretido</button>
+        <button class="chip-motivo" data-motivo="Derrame" type="button">Derrame</button>
+        <button class="chip-motivo" data-motivo="Mal estado" type="button">Mal estado</button>
+      </div>
+      <label class="field-label" for="txtMotivoPerdida">Motivo</label>
+      <input id="txtMotivoPerdida" class="text-input" type="text" value="Bolsa rota" />
+
+      <div class="sheet-buttons">
+        <button id="btnCancelarPerdida" class="sheet-btn btn-cancel" type="button">Cancelar</button>
+        <button id="btnConfirmarPerdida" class="sheet-btn btn-confirm-red" type="button">Confirmar Baja</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Regla de Cobro -->
+  <div id="modalReglaCobro" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ios-sheet">
+      <h3>Modo de Cobro</h3>
+      <div class="segmented-control">
+        <button id="segNormal" class="seg-option active" type="button">Cobro Normal</button>
+        <button id="segPromo" class="seg-option" type="button">Promoción</button>
+      </div>
+      <div id="bloqueCamposPromo" class="promo-fields hidden">
+        <label class="field-label" for="txtPromoMin">Cantidad mínima de unidades</label>
+        <input id="txtPromoMin" class="text-input" type="number" inputmode="numeric" value="3" />
+
+        <label class="field-label" for="txtPromoPrecio">Precio promocional por unidad (₡)</label>
+        <input id="txtPromoPrecio" class="text-input" type="number" inputmode="decimal" value="400" />
+      </div>
+      <div class="sheet-buttons">
+        <button id="btnCancelarCobro" class="sheet-btn btn-cancel" type="button">Cancelar</button>
+        <button id="btnAplicarCobro" class="sheet-btn btn-confirm-blue" type="button">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Historial y Respaldo CSV -->
+  <div id="modalHistorial" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="ios-sheet sheet-large">
+      <div class="sheet-header-row">
+        <h3>Historial Reciente</h3>
+        <button id="btnExportarCsv" class="btn-secondary-sm" type="button">Exportar CSV</button>
+      </div>
+      <div id="contenedorHistorial" class="history-list"></div>
+      <div class="sheet-buttons">
+        <button id="btnCerrarHistorial" class="sheet-btn btn-confirm-blue" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Aviso Amigable -->
+  <div id="modalAviso" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+    <div class="ios-sheet">
+      <h3 id="lblTituloAviso">Atención</h3>
+      <p id="lblMensajeAviso" class="alert-message"></p>
+      <div class="sheet-buttons">
+        <button id="btnCerrarAviso" class="sheet-btn btn-confirm-blue" type="button">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

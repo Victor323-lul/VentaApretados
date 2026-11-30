@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Fondo redondeado azul cielo cálido -->
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M24,4 L84,4 C95,4 104,13 104,24 L104,84 C104,95 95,104 84,104 L24,104 C13,104 4,95 4,84 L4,24 C4,13 13,4 24,4 Z" />
+    <!-- Silueta de apretado / helado artesanal -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,24 L70,24 L66,34 L42,34 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M42,34 L66,34 L66,38 L42,38 Z" />
+    <path
+        android:fillColor="#FB7185"
+        android:pathData="M36,40 C36,38 38,38 40,38 L68,38 C70,38 72,38 72,40 L69,80 C68,86 62,90 54,90 C46,90 40,86 39,80 Z" />
+    <!-- Brillo lateral -->
+    <path
+        android:fillColor="#FFE4E6"
+        android:pathData="M43,45 L47,45 L46,74 L42,74 Z" />
+</vector>
