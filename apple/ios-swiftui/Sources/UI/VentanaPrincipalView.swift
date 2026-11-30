@@ -187,6 +187,23 @@ struct VentanaPrincipalView: View {
                     .background(colorEstado.opacity(0.14))
                     .foregroundStyle(colorEstado)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                Button(role: .destructive) {
+                    try? gestor.eliminarSabor(sabor: ap.sabor)
+                    try? gestor.guardar()
+                    if saborSeleccionado?.lowercased() == ap.sabor.lowercased() {
+                        saborSeleccionado = gestor.inventario.first?.sabor
+                    }
+                    mensajeBanner = "Sabor eliminado: \(ap.sabor)"
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption.bold())
+                        .padding(8)
+                        .background(Color.red.opacity(0.12))
+                        .foregroundStyle(.red)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
             }
             .padding(12)
             .background(activo ? Color.blue.opacity(0.08) : Color.white)

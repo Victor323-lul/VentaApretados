@@ -685,8 +685,21 @@ public class MainActivity extends Activity {
         badge.setPadding(dp(10), dp(6), dp(10), dp(6));
         badge.setBackground(crearFondoRedondeado(fondoBadge, textoBadge, 8));
 
+        Button btnEliminar = crearBoton("✕", COLOR_ROJO_FONDO, COLOR_ROJO_TEXTO, COLOR_ROJO_BORDE, 13);
+        btnEliminar.setPadding(0, 0, 0, 0);
+        LinearLayout.LayoutParams paramsElim = new LinearLayout.LayoutParams(dp(34), dp(34));
+        paramsElim.leftMargin = dp(8);
+        btnEliminar.setLayoutParams(paramsElim);
+        btnEliminar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmarEliminarSabor(ap);
+            }
+        });
+
         card.addView(colIzq);
         card.addView(badge);
+        card.addView(btnEliminar);
 
         card.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -697,6 +710,35 @@ public class MainActivity extends Activity {
         });
 
         return card;
+    }
+
+    private void confirmarEliminarSabor(final Apretado ap) {
+        String nota = ap.getCantidadDisponible() > 0
+                ? "\nActualmente tiene " + ap.getCantidadDisponible() + " unidad(es) en stock."
+                : "";
+        new AlertDialog.Builder(this)
+                .setTitle("Eliminar sabor")
+                .setMessage("¿Deseas eliminar '" + ap.getSabor() + "' del inventario?"
+                        + nota + "\n(El historial anterior se conservará).")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Sí, eliminar", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        try {
+                            String eliminado = ap.getSabor();
+                            gestor.eliminarSabor(eliminado);
+                            guardarSincronizado();
+                            if (saborSeleccionado != null && saborSeleccionado.equalsIgnoreCase(eliminado)) {
+                                saborSeleccionado = null;
+                            }
+                            refrescarPantalla();
+                            mostrarBannerAdvertencia("Sabor eliminado: " + eliminado);
+                        } catch (IllegalArgumentException ex) {
+                            mostrarAlertaAmigable("No se pudo eliminar", ex.getMessage());
+                        }
+                    }
+                })
+                .show();
     }
 
     private void actualizarPanelSeleccion() {

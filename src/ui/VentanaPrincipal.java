@@ -124,6 +124,7 @@ public class VentanaPrincipal extends JFrame {
     private BotonRedondeado btnVender;
     private BotonRedondeado btnReabastecer;
     private BotonRedondeado btnPerdida;
+    private BotonRedondeado btnEliminarSabor;
 
     // Tabla de historial
     private DefaultTableModel modeloHistorial;
@@ -337,6 +338,15 @@ public class VentanaPrincipal extends JFrame {
         bloqueTitulo.add(Box.createVerticalStrut(2));
         bloqueTitulo.add(lblLeyenda);
 
+        btnEliminarSabor = new BotonRedondeado(
+                "Eliminar Sabor",
+                COLOR_ROJO_FONDO,
+                COLOR_ROJO_TEXTO,
+                new Color(254, 202, 202)
+        );
+        btnEliminarSabor.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnEliminarSabor.addActionListener(e -> ejecutarEliminarSabor());
+
         BotonRedondeado btnAgregarSabor = new BotonRedondeado(
                 "+ Nuevo Sabor",
                 COLOR_AZUL,
@@ -346,8 +356,13 @@ public class VentanaPrincipal extends JFrame {
         btnAgregarSabor.setFont(new Font("SansSerif", Font.BOLD, 14));
         btnAgregarSabor.addActionListener(e -> mostrarDialogoAgregarSabor());
 
+        JPanel botonesInventario = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        botonesInventario.setOpaque(false);
+        botonesInventario.add(btnEliminarSabor);
+        botonesInventario.add(btnAgregarSabor);
+
         cabecera.add(bloqueTitulo, BorderLayout.WEST);
-        cabecera.add(btnAgregarSabor, BorderLayout.EAST);
+        cabecera.add(botonesInventario, BorderLayout.EAST);
 
         // Modelo y tabla
         modeloInventario = new DefaultTableModel(
@@ -825,6 +840,9 @@ public class VentanaPrincipal extends JFrame {
         btnVender.setEnabled(haySeleccion);
         btnReabastecer.setEnabled(haySeleccion);
         btnPerdida.setEnabled(haySeleccion);
+        if (btnEliminarSabor != null) {
+            btnEliminarSabor.setEnabled(haySeleccion);
+        }
 
         if (!haySeleccion) {
             lblSaborSeleccionado.setText("Sin sabor seleccionado");
@@ -1001,6 +1019,44 @@ public class VentanaPrincipal extends JFrame {
                     "Por favor revisa que el motivo y la cantidad sean válidos.",
                     JOptionPane.WARNING_MESSAGE
             );
+        }
+    }
+
+    private void ejecutarEliminarSabor() {
+        Apretado apretado = exigirSaborSeleccionado();
+        if (apretado == null) {
+            return;
+        }
+
+        String notaStock = apretado.getCantidadDisponible() > 0
+                ? "\nActualmente tiene " + apretado.getCantidadDisponible() + " unidad(es) en stock."
+                : "";
+        Object[] opciones = {"Sí, eliminar", "Cancelar"};
+        int decision = JOptionPane.showOptionDialog(
+                this,
+                "¿Seguro que deseas eliminar el sabor '" + apretado.getSabor() + "' del inventario?"
+                + notaStock + "\n(El historial de ventas y pérdidas anteriores se conservará).",
+                "Confirmar eliminación de sabor",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE,
+                null,
+                opciones,
+                opciones[1]
+        );
+        if (decision != 0) {
+            return;
+        }
+
+        try {
+            String nombre = apretado.getSabor();
+            gestor.eliminarSabor(nombre);
+            boolean guardado = guardarCambiosEnDisco();
+            refrescarVista(null);
+            if (guardado) {
+                mostrarBannerAdvertencia("Sabor eliminado del inventario: " + nombre);
+            }
+        } catch (IllegalArgumentException ex) {
+            mostrarAvisoAmigable("No se pudo eliminar", ex.getMessage(), JOptionPane.WARNING_MESSAGE);
         }
     }
 

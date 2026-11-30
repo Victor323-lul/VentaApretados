@@ -245,6 +245,27 @@ html, body {
   white-space: nowrap;
 }
 
+.flavor-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.delete-flavor-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--red-border);
+  background: var(--red-bg);
+  color: var(--red-text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .badge-ok { background: var(--green-bg); color: var(--green-text); border: 1px solid var(--green-border); }
 .badge-low { background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border); }
 .badge-empty { background: var(--red-bg); color: var(--red-text); border: 1px solid var(--red-border); }

@@ -40,6 +40,13 @@ final class GestorApretado: ObservableObject {
         inventario.append(Apretado(sabor: limpio, precioUnitario: precioUnitario, cantidadDisponible: cantidadDisponible))
     }
 
+    func eliminarSabor(sabor: String) throws {
+        guard let idx = indiceSabor(sabor) else {
+            throw ValidacionError.mensaje("No existe el sabor: \(sabor)")
+        }
+        inventario.remove(at: idx)
+    }
+
     @discardableResult
     func vender(sabor: String, cantidad: Int) throws -> IngresoVenta {
         guard cantidad > 0 else { throw ValidacionError.mensaje("La cantidad a vender debe ser mayor a 0.") }

@@ -271,6 +271,14 @@ class GestorApretado {
     this.inventario.push(new Apretado(limpio, precioUnitario, cantidadDisponible));
   }
 
+  eliminarSabor(sabor) {
+    if (!sabor || !sabor.trim()) throw new Error("El sabor es obligatorio.");
+    const buscado = sabor.trim().toLowerCase();
+    const idx = this.inventario.findIndex((a) => a.sabor.toLowerCase() === buscado);
+    if (idx === -1) throw new Error(`No existe el sabor: ${sabor}`);
+    this.inventario.splice(idx, 1);
+  }
+
   vender(sabor, cantidad) {
     if (cantidad <= 0) throw new Error("La cantidad a vender debe ser mayor a 0.");
     const ap = this.buscarSabor(sabor);
@@ -337,6 +345,7 @@ function formatearMoneda(monto) {
 const repo = new LocalStorageApretadosRepository();
 const gestor = new GestorApretado(repo);
 let saborSeleccionado = null;
+let saborPendienteEliminar = null;
 let modoPromoSeleccionadoEnModal = false;
 
 const el = (id) => document.getElementById(id);
@@ -415,7 +424,25 @@ function refrescarUI() {
       badgeSpan.className = `stock-badge ${badgeClase}`;
       badgeSpan.textContent = badgeTexto;
 
-      card.append(infoDiv, badgeSpan);
+      const btnDelete = document.createElement("button");
+      btnDelete.type = "button";
+      btnDelete.className = "delete-flavor-btn";
+      btnDelete.setAttribute("aria-label", `Eliminar ${ap.sabor}`);
+      btnDelete.textContent = "✕";
+      btnDelete.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        saborPendienteEliminar = ap.sabor;
+        const extra = ap.cantidadDisponible > 0 ? `\nActualmente tiene ${ap.cantidadDisponible} unidad(es) en stock.` : "";
+        el("lblMensajeEliminar").textContent =
+          `¿Seguro que deseas eliminar '${ap.sabor}' del inventario?${extra}\n(El historial anterior se conservará).`;
+        el("modalEliminarSabor").classList.remove("hidden");
+      });
+
+      const rightDiv = document.createElement("div");
+      rightDiv.className = "flavor-right";
+      rightDiv.append(badgeSpan, btnDelete);
+
+      card.append(infoDiv, rightDiv);
       card.addEventListener("click", () => {
         saborSeleccionado = ap.sabor;
         refrescarUI();
@@ -716,4 +743,28 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 
   el("btnCerrarAviso").addEventListener("click", () => el("modalAviso").classList.add("hidden"));
+
+  el("btnCancelarEliminar").addEventListener("click", () => {
+    saborPendienteEliminar = null;
+    el("modalEliminarSabor").classList.add("hidden");
+  });
+
+  el("btnConfirmarEliminar").addEventListener("click", () => {
+    if (!saborPendienteEliminar) return;
+    try {
+      const eliminado = saborPendienteEliminar;
+      gestor.eliminarSabor(eliminado);
+      gestor.guardar();
+      if (saborSeleccionado && saborSeleccionado.toLowerCase() === eliminado.toLowerCase()) {
+        saborSeleccionado = null;
+      }
+      saborPendienteEliminar = null;
+      el("modalEliminarSabor").classList.add("hidden");
+      refrescarUI();
+      mostrarBanner(`Sabor eliminado del inventario: ${eliminado}`, "warn");
+    } catch (err) {
+      el("modalEliminarSabor").classList.add("hidden");
+      mostrarAviso("No se pudo eliminar", err.message);
+    }
+  });
 });

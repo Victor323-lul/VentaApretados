@@ -1,4 +1,4 @@
-const CACHE_NAME = 'heladeria-lorena-v2';
+const CACHE_NAME = 'heladeria-lorena-v3';
 const ASSETS = [
   './',
   './index.html',

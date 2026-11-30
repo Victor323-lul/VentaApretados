@@ -168,6 +168,20 @@ public class GestorApretado {
         inventario.add(nuevo);
     }
 
+    public boolean eliminarSabor(String sabor) {
+        if (sabor == null || sabor.trim().isEmpty()) {
+            throw new IllegalArgumentException("El sabor es obligatorio.");
+        }
+        String buscado = sabor.trim();
+        for (int i = 0; i < inventario.size(); i++) {
+            if (inventario.get(i).getSabor().equalsIgnoreCase(buscado)) {
+                inventario.remove(i);
+                return true;
+            }
+        }
+        throw new IllegalArgumentException("No existe el sabor: " + buscado);
+    }
+
     public IngresoVenta vender(String sabor, int cantidad) {
         if (sabor == null || sabor.trim().isEmpty()) {
             throw new IllegalArgumentException("El sabor es obligatorio.");
