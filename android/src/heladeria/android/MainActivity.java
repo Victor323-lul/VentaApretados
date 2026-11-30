@@ -33,7 +33,11 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import persistencia.ArchivoApretadosRepository;
+import persistencia.FirebaseApretadosRepository;
 import persistencia.PersistenciaException;
 import persistencia.RepositorioApretados;
 
@@ -76,6 +80,8 @@ public class MainActivity extends Activity {
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yy HH:mm");
 
     private GestorApretado gestor;
+    private FirebaseApretadosRepository repositorioNube;
+    private ScheduledExecutorService sincronizadorNube;
     private String saborSeleccionado;
 
     // Vistas superiores
@@ -104,10 +110,12 @@ public class MainActivity extends Activity {
 
         File archivoInv = new File(getFilesDir(), "inventario.csv");
         File archivoMov = new File(getFilesDir(), "movimientos.csv");
-        RepositorioApretados repositorio = new ArchivoApretadosRepository(
+        ArchivoApretadosRepository respaldoLocal = new ArchivoApretadosRepository(
                 archivoInv.toPath(),
                 archivoMov.toPath()
         );
+        repositorioNube = new FirebaseApretadosRepository(respaldoLocal);
+        RepositorioApretados repositorio = repositorioNube;
         gestor = new GestorApretado(repositorio);
 
         setContentView(construirPantallaPrincipal());
@@ -115,12 +123,53 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        iniciarSincronizacionAutomatica();
+    }
+
+    @Override
     protected void onPause() {
+        detenerSincronizacionAutomatica();
         super.onPause();
         try {
             gestor.guardar();
         } catch (RuntimeException ignored) {
             // Respaldo silencioso al minimizar la app
+        }
+    }
+
+    private void iniciarSincronizacionAutomatica() {
+        detenerSincronizacionAutomatica();
+        sincronizadorNube = Executors.newSingleThreadScheduledExecutor();
+        sincronizadorNube.scheduleWithFixedDelay(new Runnable() {
+            @Override
+            public void run() {
+                final FirebaseApretadosRepository.EstadoSincronizado remoto =
+                        repositorioNube.comprobarCambiosRemotos();
+                if (remoto != null) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                gestor.cargarDatos(remoto.getInventario(), remoto.getMovimientos());
+                                refrescarPantalla();
+                                mostrarBannerExito("☁ Sincronizado desde otro dispositivo ("
+                                        + LocalTime.now().format(FORMATO_HORA) + ")");
+                            } catch (RuntimeException ignored) {
+                                // Mantiene estabilidad ante respuestas parciales
+                            }
+                        }
+                    });
+                }
+            }
+        }, 1, 4, TimeUnit.SECONDS);
+    }
+
+    private void detenerSincronizacionAutomatica() {
+        if (sincronizadorNube != null) {
+            sincronizadorNube.shutdownNow();
+            sincronizadorNube = null;
         }
     }
 

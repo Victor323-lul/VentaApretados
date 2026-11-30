@@ -88,31 +88,64 @@ class CobroPromocion {
   }
 }
 
-// ======================== CAPA 2: PERSISTENCIA ========================
+// ======================== CAPA 2: PERSISTENCIA HÍBRIDA (LOCAL + FIREBASE NUBE) ========================
+
+const FIREBASE_ENDPOINT = "https://heladeria-lorena-default-rtdb.firebaseio.com/heladeria.json";
+
+function calcularHuella(inventario, movimientos) {
+  const pInv = inventario.map((a) => `${a.sabor}|${a.precioUnitario}|${a.cantidadDisponible};`).join("");
+  const pMov = movimientos.map((m) => `${m instanceof IngresoVenta ? "V" : "P"}|${m.sabor}|${m.cantidad}|${m.monto};`).join("");
+  return `${pInv}#${pMov}`;
+}
 
 class LocalStorageApretadosRepository {
   constructor() {
     this.claveInv = "heladeria_lorena_inventario_v1";
     this.claveMov = "heladeria_lorena_movimientos_v1";
+    this.ultimaHuella = "";
+    this.subiendo = false;
   }
 
-  guardar(inventario, movimientos) {
-    try {
-      const datosInv = inventario.map((a) => ({
+  serializarEstado(inventario, movimientos) {
+    return {
+      actualizadoEn: new Date().toISOString().replace("Z", ""),
+      inventario: inventario.map((a) => ({
         sabor: a.sabor,
         precioUnitario: a.precioUnitario,
         cantidadDisponible: a.cantidadDisponible
-      }));
-      const datosMov = movimientos.map((m) => ({
+      })),
+      movimientos: movimientos.map((m) => ({
         tipo: m instanceof IngresoVenta ? "VENTA" : "PERDIDA",
         sabor: m.sabor,
         cantidad: m.cantidad,
         monto: m.monto,
         fechaHora: m.fechaHora,
         motivo: m instanceof PerdidaMerma ? m.motivo : ""
-      }));
-      localStorage.setItem(this.claveInv, JSON.stringify(datosInv));
-      localStorage.setItem(this.claveMov, JSON.stringify(datosMov));
+      }))
+    };
+  }
+
+  guardarSoloLocal(datosInv, datosMov) {
+    localStorage.setItem(this.claveInv, JSON.stringify(datosInv));
+    localStorage.setItem(this.claveMov, JSON.stringify(datosMov));
+  }
+
+  guardar(inventario, movimientos) {
+    try {
+      const estado = this.serializarEstado(inventario, movimientos);
+      this.guardarSoloLocal(estado.inventario, estado.movimientos);
+      this.ultimaHuella = calcularHuella(inventario, movimientos);
+
+      this.subiendo = true;
+      fetch(FIREBASE_ENDPOINT, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(estado)
+      })
+        .catch(() => {})
+        .finally(() => {
+          this.subiendo = false;
+        });
     } catch (_err) {
       throw new Error("No se pudo guardar en el almacenamiento del dispositivo.");
     }
@@ -134,6 +167,59 @@ class LocalStorageApretadosRepository {
         ? new IngresoVenta(m.sabor, Number(m.cantidad), Number(m.monto), m.fechaHora)
         : new PerdidaMerma(m.sabor, Number(m.cantidad), Number(m.monto), m.motivo || "Merma", m.fechaHora)
     );
+  }
+
+  async comprobarCambiosRemotos() {
+    if (this.subiendo) return null;
+    try {
+      const res = await fetch(FIREBASE_ENDPOINT, { cache: "no-store" });
+      if (!res.ok) return null;
+      const data = await res.json();
+
+      if (!data) {
+        const invLocal = this.cargarInventario();
+        const movLocal = this.cargarMovimientos();
+        if (invLocal.length || movLocal.length) {
+          const estado = this.serializarEstado(invLocal, movLocal);
+          await fetch(FIREBASE_ENDPOINT, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(estado)
+          });
+          this.ultimaHuella = calcularHuella(invLocal, movLocal);
+        }
+        return null;
+      }
+
+      const arrInv = Array.isArray(data.inventario)
+        ? data.inventario
+        : data.inventario ? Object.values(data.inventario) : [];
+      const arrMov = Array.isArray(data.movimientos)
+        ? data.movimientos
+        : data.movimientos ? Object.values(data.movimientos) : [];
+
+      const invRemoto = arrInv
+        .filter((i) => i && i.sabor)
+        .map((i) => new Apretado(String(i.sabor), Number(i.precioUnitario), Number(i.cantidadDisponible)));
+
+      const movRemoto = arrMov
+        .filter((m) => m && m.sabor)
+        .map((m) =>
+          String(m.tipo).toUpperCase() === "VENTA"
+            ? new IngresoVenta(String(m.sabor), Number(m.cantidad), Number(m.monto), m.fechaHora)
+            : new PerdidaMerma(String(m.sabor), Number(m.cantidad), Number(m.monto), m.motivo || "Merma", m.fechaHora)
+        );
+
+      const huellaRemota = calcularHuella(invRemoto, movRemoto);
+      if (huellaRemota === this.ultimaHuella) return null;
+
+      this.ultimaHuella = huellaRemota;
+      const serializado = this.serializarEstado(invRemoto, movRemoto);
+      this.guardarSoloLocal(serializado.inventario, serializado.movimientos);
+      return { inventario: invRemoto, movimientos: movRemoto };
+    } catch (_e) {
+      return null;
+    }
   }
 
   generarCsvMovimientos(movimientos) {
@@ -406,6 +492,19 @@ window.addEventListener("DOMContentLoaded", () => {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+
+  repo.ultimaHuella = calcularHuella(gestor.inventario, gestor.movimientos);
+  const ejecutarCicloNube = async () => {
+    const remoto = await repo.comprobarCambiosRemotos();
+    if (remoto) {
+      gestor.inventario = remoto.inventario;
+      gestor.movimientos = remoto.movimientos;
+      refrescarUI();
+      mostrarBanner("☁ Actualizado automáticamente desde otro dispositivo", "ok");
+    }
+  };
+  ejecutarCicloNube();
+  setInterval(ejecutarCicloNube, 4000);
 
   el("btnMenos").addEventListener("click", () => {
     const actual = parseInt(el("inputCantidad").value, 10) || 1;

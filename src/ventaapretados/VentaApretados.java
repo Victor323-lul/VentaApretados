@@ -9,6 +9,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import persistencia.ArchivoApretadosRepository;
+import persistencia.FirebaseApretadosRepository;
 import persistencia.RepositorioApretados;
 import ui.VentanaPrincipal;
 
@@ -48,7 +49,7 @@ public class VentaApretados {
         });
 
         SwingUtilities.invokeLater(() -> {
-            RepositorioApretados repositorio = new ArchivoApretadosRepository();
+            RepositorioApretados repositorio = new FirebaseApretadosRepository(new ArchivoApretadosRepository());
             GestorApretado gestor = new GestorApretado(repositorio);
             VentanaPrincipal ventana = new VentanaPrincipal(gestor);
             ventana.setVisible(true);

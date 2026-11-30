@@ -34,6 +34,9 @@ import java.awt.event.WindowEvent;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -50,12 +53,14 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
+import persistencia.FirebaseApretadosRepository;
 import persistencia.PersistenciaException;
 
 /**
@@ -123,6 +128,7 @@ public class VentanaPrincipal extends JFrame {
     // Tabla de historial
     private DefaultTableModel modeloHistorial;
     private JTable tablaHistorial;
+    private ScheduledExecutorService sincronizadorNube;
 
     public VentanaPrincipal(GestorApretado gestor) {
         if (gestor == null) {
@@ -133,6 +139,7 @@ public class VentanaPrincipal extends JFrame {
         configurarVentana();
         inicializarComponentes();
         sincronizarAlAbrir();
+        iniciarSincronizacionAutomaticaNube();
     }
 
     private void configurarVentana() {
@@ -686,6 +693,9 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void guardarSilenciosoAlCerrar() {
+        if (sincronizadorNube != null) {
+            sincronizadorNube.shutdownNow();
+        }
         if (gestor.getRepositorio() != null) {
             try {
                 gestor.guardar();
@@ -693,6 +703,32 @@ public class VentanaPrincipal extends JFrame {
                 // Evita bloquear el cierre de la ventana
             }
         }
+    }
+
+    private void iniciarSincronizacionAutomaticaNube() {
+        if (!(gestor.getRepositorio() instanceof FirebaseApretadosRepository firebaseRepo)) {
+            return;
+        }
+        sincronizadorNube = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "ui-cloud-poller");
+            t.setDaemon(true);
+            return t;
+        });
+        sincronizadorNube.scheduleWithFixedDelay(() -> {
+            FirebaseApretadosRepository.EstadoSincronizado remoto = firebaseRepo.comprobarCambiosRemotos();
+            if (remoto != null) {
+                SwingUtilities.invokeLater(() -> {
+                    try {
+                        gestor.cargarDatos(remoto.getInventario(), remoto.getMovimientos());
+                        refrescarVista(null);
+                        mostrarBannerExito("☁ Actualizado automáticamente desde otro dispositivo ("
+                                + LocalTime.now().format(FORMATO_HORA) + ")");
+                    } catch (RuntimeException ignored) {
+                        // Conserva la vista estable ante datos remotos inesperados
+                    }
+                });
+            }
+        }, 1, 4, TimeUnit.SECONDS);
     }
 
     private void refrescarVista(String saborPreferido) {
